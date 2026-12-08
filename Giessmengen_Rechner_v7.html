@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#526b62">
+<title>Gießmengen-Rechner</title>
+<style>
+:root{--green:#526b62;--ink:#25332e;--muted:#66736d;--paper:#f5f6f2;--card:#fff;--line:#dce3dd;--accent:#e7efe9}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:620px;margin:auto;padding:22px 16px 40px}
+header{background:var(--green);color:white;padding:24px 20px;border-radius:20px;margin-bottom:18px}
+h1{font-size:25px;margin:0 0 5px}header p{margin:0;color:#e7eee9;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #25332e08}
+label{display:block;font-weight:650;font-size:14px;margin:0 0 7px}
+input,select{width:100%;padding:13px 12px;border:1px solid #cbd5ce;border-radius:11px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid #9bb6a6;border-color:var(--green)}
+.field{margin:13px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.result{background:var(--accent);border-radius:13px;padding:14px}.result span{display:block;color:var(--muted);font-size:13px}
+.result strong{display:block;font-size:25px;margin-top:4px;color:#294b3c}
+.small{color:var(--muted);font-size:12px}
+button{border:0;border-radius:11px;padding:12px 15px;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
+.primary{background:var(--green);color:white;width:100%;margin-top:8px}.secondary{background:#edf1ed;color:var(--ink)}.danger{background:#f8e9e7;color:#8a342b}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.hidden{display:none!important}
+h2{font-size:18px;margin:0 0 12px}footer{font-size:12px;color:var(--muted);text-align:center;margin-top:20px}
+@media(max-width:390px){.result strong{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Gießmengen-Rechner</h1><p>Wasser, Pulver oder fertige Endmenge eingeben – die anderen Mengen werden automatisch berechnet.</p></header>
+
+<section class="card">
+<div class="field"><label for="material">Material auswählen</label><select id="material"></select></div>
+<div class="field"><label for="mode">Berechnen anhand</label><select id="mode">
+<option value="yield">Fertige Endmenge</option>
+<option value="water">Wassermenge</option>
+<option value="powder">Pulvermenge</option>
+</select></div>
+<div class="field"><label for="amount" id="amountLabel">Menge eingeben</label><input id="amount" type="number" min="0" step="any" value="500" inputmode="decimal"><div class="small" id="amountHint">Angabe in Millilitern (ml)</div></div>
+<div class="field"><label for="reserve">Sicherheitsreserve</label><select id="reserve"><option value="0">Keine Reserve (0 %)</option><option value="5">5 % Reserve</option><option value="10" selected>10 % Reserve</option><option value="15">15 % Reserve</option><option value="20">20 % Reserve</option></select><div class="small">Die Reserve wird auf die gesamte berechnete Mischung aufgeschlagen.</div></div>
+<button class="primary" id="calculateBtn" type="button">Berechnen</button>
+<div class="grid" aria-live="polite">
+<div class="result"><span>Wasser</span><strong id="waterOut">293,3 ml</strong></div>
+<div class="result"><span>Pulver</span><strong id="powderOut">733,3 g</strong></div>
+<div class="result" style="grid-column:1/-1"><span>Fertige Endmenge (ca.)</span><strong id="yieldOut">500 ml</strong></div>
+</div>
+<p class="small" id="calcSummary"></p><p class="small" id="basis"></p>
+</section>
+
+<section class="card">
+<h2>Materialien verwalten</h2>
+<p class="small">Für Beton und weitere Gipssorten kannst du eigene Mischungen hinterlegen. Verwende die Hersteller-Rezeptur und trage das daraus entstehende Flüssigvolumen ein.</p>
+<div class="field"><label for="newName">Materialname</label><input id="newName" placeholder="z. B. Bastelbeton oder Raysin 200"></div>
+<div class="grid">
+<div class="field"><label for="refWater">Wasser laut Rezept (ml)</label><input id="refWater" type="number" min="0" step="any" placeholder="z. B. 90"></div>
+<div class="field"><label for="refPowder">Pulver laut Rezept (g)</label><input id="refPowder" type="number" min="0" step="any" placeholder="z. B. 500"></div>
+</div>
+<div class="field"><label for="refYield">Ergibt fertige Mischung (ml)</label><input id="refYield" type="number" min="0" step="any" placeholder="z. B. 300"></div>
+<p class="small">Für die Rückwärtsrechnung ist das fertige Mischvolumen erforderlich. Falls der Hersteller es nicht angibt, miss einmal die Ausbeute ab.</p>
+<button class="primary" id="saveMaterial">Material speichern</button>
+<div class="actions"><button class="secondary" id="editMaterial">Ausgewähltes Material bearbeiten</button><button class="danger" id="deleteMaterial">Ausgewähltes Material löschen</button></div>
+<p class="small" id="status" role="status"></p>
+</section>
+
+<section class="card">
+<h2>Rechenbasis</h2>
+<p class="small" id="recipeText">Raysin 100: 400 ml Wasser + 1.000 g Pulver ergeben ca. 750 ml Flüssiggips. Normaler Gips: 1 Teil Wasser zu 2 Teilen Gips (z. B. 100 ml Wasser + 200 g Gips). Kreativbeton: 90 ml Wasser + 500 g Pulver.</p>
+<p class="small">Die Berechnung ist ein Näherungswert auf Basis deiner Rezeptur. Tatsächliche Ausbeute kann je nach Produkt, Mischtechnik und Luftblasen abweichen. Herstellerangaben haben Vorrang.</p>
+</section>
+<footer>Eigene Materialrezepte werden lokal in diesem Browser gespeichert. Exportiere oder sichere die Datei, um sie auf anderen Geräten zu verwenden.</footer>
+</main>
+<script>
+const KEY='giessmengen_materialien_v1';
+const starter=[{id:'raysin100',name:'Raysin 100',water:400,powder:1000,yield:750},{id:'gips12',name:'Normaler Gips (1:2)',water:100,powder:200,yield:null},{id:'kreativbeton',name:'Kreativbeton',water:90,powder:500,yield:null}];
+const savedMaterials=loadCustom();
+let materials=starter.map(base=>savedMaterials.find(m=>m.id===base.id)||base).concat(savedMaterials.filter(m=>!starter.some(base=>base.id===m.id))),editingId=null;
+const $=id=>document.getElementById(id);
+function loadCustom(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(materials))}
+function selected(){return materials.find(m=>m.id===$('material').value)||materials[0]}
+function fmt(n){return new Intl.NumberFormat('de-DE',{maximumFractionDigits:1}).format(n)}
+function refreshOptions(keep){const old=keep||$('material').value;$('material').innerHTML='';materials.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.name;$('material').append(o)});$('material').value=materials.some(m=>m.id===old)?old:materials[0].id;calculate()}
+function updateAmountLabel(){
+ const mode=$('mode').value;
+ if(mode==='water'){$('amountLabel').textContent='Wassermenge';$('amountHint').textContent='Angabe in Millilitern (ml)';$('amount').placeholder='z. B. 200'}
+ else if(mode==='powder'){$('amountLabel').textContent='Pulvermenge';$('amountHint').textContent='Angabe in Gramm (g)';$('amount').placeholder='z. B. 500'}
+ else {$('amountLabel').textContent='Gewünschte fertige Endmenge';$('amountHint').textContent='Angabe in Millilitern (ml)';$('amount').placeholder='z. B. 500'}
+}
+function calculate(){
+ const m=selected(),v=Number($('amount').value),r=Number($('reserve').value),mode=$('mode').value;
+ if(!m||!Number.isFinite(v)||v<0||!m.water||!m.powder){
+  $('waterOut').textContent='–';$('powderOut').textContent='–';$('yieldOut').textContent='–';$('calcSummary').textContent='';$('basis').textContent='';return
+ }
+ if(mode==='yield'&&!m.yield){
+  $('waterOut').textContent='–';$('powderOut').textContent='–';$('yieldOut').textContent='Nicht hinterlegt';
+  $('calcSummary').textContent='Für dieses Material ist noch keine fertige Ausbeute in ml bekannt. Bitte nach Wasser- oder Pulvermenge berechnen.';
+  $('basis').textContent=`Mischverhältnis: ${fmt(m.water)} ml Wasser zu ${fmt(m.powder)} g Pulver.`;
+  $('recipeText').textContent=`${m.name}: ${fmt(m.water)} ml Wasser + ${fmt(m.powder)} g Pulver. Die fertige Ausbeute in ml ist noch nicht hinterlegt.`;
+  return;
+ }
+ let scale;
+ if(mode==='water') scale=v/m.water;
+ else if(mode==='powder') scale=v/m.powder;
+ else scale=v/m.yield;
+ scale*=1+r/100;
+ const water=m.water*scale,powder=m.powder*scale,end=m.yield?m.yield*scale:null;
+ $('waterOut').textContent=fmt(water)+' ml';
+ $('powderOut').textContent=fmt(powder)+' g';
+ $('yieldOut').textContent=end===null?'Nicht hinterlegt':fmt(end)+' ml';
+ const modeName=mode==='water'?'Wasser':mode==='powder'?'Pulver':'Endmenge';
+ const unit=mode==='powder'?' g':' ml';
+ $('calcSummary').textContent=`Eingabe: ${fmt(v)}${unit} ${modeName} · Reserve: ${fmt(r)} %`;
+ $('basis').textContent=m.yield?`Rezeptur: ${fmt(m.water)} ml Wasser + ${fmt(m.powder)} g Pulver = ca. ${fmt(m.yield)} ml fertige Mischung.`:`Mischverhältnis: ${fmt(m.water)} ml Wasser + ${fmt(m.powder)} g Pulver (fertige Ausbeute nicht hinterlegt).`;
+ $('recipeText').textContent=m.yield?`${m.name}: ${fmt(m.water)} ml Wasser + ${fmt(m.powder)} g Pulver ergeben ca. ${fmt(m.yield)} ml fertige Mischung.`:`${m.name}: ${fmt(m.water)} ml Wasser + ${fmt(m.powder)} g Pulver. Die fertige Ausbeute in ml ist noch nicht hinterlegt.`;
+}
+function clearForm(){editingId=null;$('newName').value='';$('refWater').value='';$('refPowder').value='';$('refYield').value='';$('saveMaterial').textContent='Material speichern'}
+function fillForm(m){editingId=m.id;$('newName').value=m.name;$('refWater').value=m.water;$('refPowder').value=m.powder;$('refYield').value=m.yield;$('saveMaterial').textContent='Änderungen speichern';$('newName').focus()}
+$('material').addEventListener('change',calculate);$('amount').addEventListener('input',calculate);$('mode').addEventListener('change',()=>{updateAmountLabel();calculate()});$('reserve').addEventListener('change',calculate);$('calculateBtn').addEventListener('click',calculate);
+$('saveMaterial').addEventListener('click',()=>{
+ const name=$('newName').value.trim(),water=Number($('refWater').value),powder=Number($('refPowder').value),yieldVol=Number($('refYield').value);
+ if(!name||!(water>0)||!(powder>0)||!(yieldVol>0)){$('status').textContent='Bitte Name, Wasser, Pulver und fertiges Mischvolumen vollständig und größer als 0 eintragen.';return}
+ let id;
+ if(editingId){id=editingId;const i=materials.findIndex(m=>m.id===id);if(i>=0)materials[i]={id,name,water,powder,yield:yieldVol}}
+ else{id='mat_'+Date.now();materials.push({id,name,water,powder,yield:yieldVol})}
+ persist();refreshOptions(id);clearForm();$('status').textContent='Material wurde gespeichert.';
+});
+$('editMaterial').addEventListener('click',()=>{const m=selected();if(!m){$('status').textContent='Bitte zuerst ein Material auswählen.';return}fillForm(m);$('status').textContent='Werte bearbeiten und anschließend speichern.'});
+$('deleteMaterial').addEventListener('click',()=>{const m=selected();if(!m)return;if(starter.some(base=>base.id===m.id)){const original=starter.find(base=>base.id===m.id);materials=materials.map(x=>x.id===m.id?{...original}:x);$('status').textContent='Standardmaterial auf die ursprüngliche Rezeptur zurückgesetzt.';}else{materials=materials.filter(x=>x.id!==m.id);$('status').textContent='Material gelöscht.';}persist();refreshOptions(m.id);clearForm();});
+refreshOptions('raysin100');updateAmountLabel();calculate();
+</script>
+</body>
+</html>
